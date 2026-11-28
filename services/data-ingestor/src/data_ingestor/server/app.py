@@ -33,9 +33,9 @@ app.mount("/static", StaticFiles(directory=str(_static_dir)), name="static")
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
+        request,
         "index.html",
         {
-            "request": request,
             "api_url": settings.api_explorer_url,
             "methods": METHODS,
         },
@@ -86,9 +86,9 @@ async def preview(
         default_conflict_cols = set()
 
     return templates.TemplateResponse(
+        request,
         "preview.html",
         {
-            "request": request,
             "api_url": api_url,
             "ticker": ticker,
             "method": method,
@@ -178,9 +178,9 @@ async def ingest(
     })
 
     return templates.TemplateResponse(
+        request,
         "result.html",
         {
-            "request": request,
             "error": error,
             "row_count": row_count,
             "table_name": table_name,
@@ -208,9 +208,9 @@ async def jobs_list(request: Request) -> HTMLResponse:
     for job in all_jobs:
         job["effective_tickers"] = jobs.resolve_job_tickers(job["config"], collections_by_name)
     return templates.TemplateResponse(
+        request,
         "jobs.html",
         {
-            "request": request,
             "jobs": all_jobs,
             "collections": all_collections,
             "collections_by_name": collections_by_name,
@@ -312,9 +312,9 @@ async def jobs_run(
     jobs.update_job_run(job_id, status, total_rows, settings.db_dsn)
 
     return templates.TemplateResponse(
+        request,
         "job_run_result.html",
         {
-            "request": request,
             "job": job,
             "results": results,
             "status": status,
@@ -346,8 +346,9 @@ async def jobs_delete(job_id: int) -> RedirectResponse:
 async def collections_list(request: Request) -> HTMLResponse:
     all_collections = jobs.list_collections(settings.db_dsn)
     return templates.TemplateResponse(
+        request,
         "collections.html",
-        {"request": request, "collections": all_collections},
+        {"collections": all_collections},
     )
 
 

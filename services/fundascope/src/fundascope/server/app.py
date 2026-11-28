@@ -48,12 +48,12 @@ class ChatRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request,"index.html")
 
 
 @app.get("/glossary", response_class=HTMLResponse)
 async def glossary_page(request: Request):
-    return templates.TemplateResponse("glossary.html", {"request": request})
+    return templates.TemplateResponse(request, "glossary.html")
 
 
 @app.get("/api/glossary")

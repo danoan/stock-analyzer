@@ -19,11 +19,9 @@ templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     return templates.TemplateResponse(
+        request,
         "index.html",
-        {
-            "request": request,
-            "categories": CATEGORIES,
-        },
+        {"categories": CATEGORIES,},
     )
 
 
