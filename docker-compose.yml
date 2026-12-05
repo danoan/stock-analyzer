@@ -5,8 +5,8 @@ services:
     # Port 5432 is NOT exposed to the host.
     # Connect via: docker exec -it postgres psql -U $POSTGRES_USER -d $POSTGRES_DB
     volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ${HOST_DATA_FOLDER}/postgres-data:/var/lib/postgresql/data
+      - ${HOST_SCRIPTS_FOLDER}/init-postgres.sh:/docker-entrypoint-initdb.d/init.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -15,104 +15,140 @@ services:
       INGESTOR_DB_PASSWORD: ${INGESTOR_DB_PASSWORD}
       METABASE_DB_USER: ${METABASE_DB_USER}
       METABASE_DB_PASSWORD: ${METABASE_DB_PASSWORD}
-    networks: [db-net]
+    networks: [internal]
     restart: unless-stopped
 
   metabase:
     image: metabase/metabase:latest
     container_name: metabase
-    ports:
-      - "3000:3000"
     volumes:
-      - metabase-data:/metabase-data
+      - ${HOST_DATA_FOLDER}/metabase-data:/metabase-data
     environment:
       MB_DB_TYPE: h2
       MB_DB_FILE: /metabase-data/metabase.db
     depends_on:
       - postgres
-    networks: [db-net]
     restart: unless-stopped
+    networks: [internal,proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.metabase.rule=Host(`sa.metabase.${DOMAIN}`)"
+      - "traefik.http.routers.metabase.entrypoints=websecure"
+      - "traefik.http.routers.metabase.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.metabase.middlewares=stock-auth"
+      - "traefik.http.services.metabase.loadbalancer.server.port=3000"
 
   api-explorer:
-    build: ./services/api-explorer
+    build:
+      context: git@github.com:danoan/stock-analyzer.git#main:services/api-explorer
     container_name: api-explorer
-    ports:
-      - "8000:8000"
     volumes:
-      - api-explorer-data:/app/data
+      - ${HOST_DATA_FOLDER}/api-explorer-data:/app/data
     environment:
       HOST: 0.0.0.0
-      PORT: 8000
+      PORT: 4963
       DB_PATH: /app/data/cache.db
-    networks: [app-net]
     restart: unless-stopped
+    networks: [internal, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.api-explorer.rule=Host(`sa.api-explorer.${DOMAIN}`)"
+      - "traefik.http.routers.api-explorer.entrypoints=websecure"
+      - "traefik.http.routers.api-explorer.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.api-explorer.middlewares=stock-auth"
+      - "traefik.http.services.api-explorer.loadbalancer.server.port=4963"
 
   data-ingestor:
-    build: ./services/data-ingestor
+    build:
+      context: git@github.com:danoan/stock-analyzer.git#main:services/data-ingestor
     container_name: data-ingestor
-    ports:
-      - "8001:8001"
     environment:
       HOST: 0.0.0.0
-      PORT: 8001
-      API_EXPLORER_URL: http://api-explorer:8000
+      PORT: 4964
+      API_EXPLORER_URL: http://api-explorer:4963
       DB_DSN: postgresql://${INGESTOR_DB_USER}:${INGESTOR_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
     depends_on:
       - postgres
       - api-explorer
-    networks: [db-net, app-net]
     restart: unless-stopped
+    networks: [internal, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.data-ingestor.rule=Host(`sa.data-ingestor.${DOMAIN}`)"
+      - "traefik.http.routers.data-ingestor.entrypoints=websecure"
+      - "traefik.http.routers.data-ingestor.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.data-ingestor.middlewares=stock-auth"
+      - "traefik.http.services.data-ingestor.loadbalancer.server.port=4964"
 
   stock-ranker:
-    build: ./services/stock-ranker
+    build:
+      context: git@github.com:danoan/stock-analyzer.git#main:services/stock-ranker
     container_name: stock-ranker
-    ports:
-      - "8002:8002"
     volumes:
-      - stock-ranker-data:/app/data
+      - ${HOST_DATA_FOLDER}/stock-ranker-data:/app/data
     environment:
-      API_EXPLORER_URL: http://api-explorer:8000
-      DB_PATH: /app/data/study_notebook.db
-      PORT: 8002
+      API_EXPLORER_URL: http://api-explorer:4963
+      DB_PATH: /app/data/stock_ranker.db
+      PORT: 4965
     depends_on:
       - api-explorer
-    networks: [app-net]
     restart: unless-stopped
+    networks: [internal, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.stock-ranker.rule=Host(`sa.stock-ranker.${DOMAIN}`)"
+      - "traefik.http.routers.stock-ranker.entrypoints=websecure"
+      - "traefik.http.routers.stock-ranker.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.stock-ranker.middlewares=stock-auth"
+      - "traefik.http.services.stock-ranker.loadbalancer.server.port=4965"
 
   fundascope:
-    build: ./services/fundascope
+    build:
+      context: git@github.com:danoan/stock-analyzer.git#main:services/fundascope
     container_name: fundascope
-    ports:
-      - "8003:8003"
     volumes:
-      - fundascope-data:/app/data
+      - ${HOST_DATA_FOLDER}/fundascope-data:/app/data
     environment:
-      API_EXPLORER_URL: http://api-explorer:8000
-      STOCK_RANKER_URL: http://stock-ranker:8002
+      API_EXPLORER_URL: http://api-explorer:4963
       HOST: 0.0.0.0
-      PORT: 8003
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      PORT: 4966
+      OPENAI_API_KEY: ${STOCK_ANALYZER_OPENAI_API_KEY}
       OPENAI_MODEL: gpt-4o
       OPENAI_MAX_TOKENS: 600
     depends_on:
       - api-explorer
-      - stock-ranker
-    networks: [app-net]
     restart: unless-stopped
+    networks: [internal, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.fundascope.rule=Host(`sa.fundascope.${DOMAIN}`)"
+      - "traefik.http.routers.fundascope.entrypoints=websecure"
+      - "traefik.http.routers.fundascope.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.fundascope.middlewares=stock-auth"
+      - "traefik.http.services.fundascope.loadbalancer.server.port=4966"
 
-  portal:
-    build: ./services/portal
-    container_name: portal
-    networks: [app-net]
+  stock-analyzer:
+    build:
+      context: git@github.com:danoan/stock-analyzer.git#main:services/portal
+    container_name: stock-analyzer
     restart: unless-stopped
+    networks: [proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services_proxy"
+      - "traefik.http.routers.stock-analyzer.rule=Host(`sa.stock-analyzer.${DOMAIN}`)"
+      - "traefik.http.routers.stock-analyzer.entrypoints=websecure"
+      - "traefik.http.routers.stock-analyzer.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.stock-analyzer.middlewares=stock-auth"
+      - "traefik.http.services.stock-analyzer.loadbalancer.server.port=80"
 
 networks:
-  db-net:
-  app-net:
-
-volumes:
-  postgres-data:
-  metabase-data:
-  api-explorer-data:
-  stock-ranker-data:
-  fundascope-data:
+  internal:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true
