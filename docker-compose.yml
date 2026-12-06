@@ -42,6 +42,7 @@ services:
   api-explorer:
     build:
       context: git@github.com:danoan/stock-analyzer.git#main:services/api-explorer
+    image: api-explorer:latest
     container_name: api-explorer
     volumes:
       - ${HOST_DATA_FOLDER}/api-explorer-data:/app/data
@@ -63,6 +64,7 @@ services:
   data-ingestor:
     build:
       context: git@github.com:danoan/stock-analyzer.git#main:services/data-ingestor
+    image: data-ingestor:latest
     container_name: data-ingestor
     environment:
       HOST: 0.0.0.0
@@ -86,6 +88,7 @@ services:
   stock-ranker:
     build:
       context: git@github.com:danoan/stock-analyzer.git#main:services/stock-ranker
+    image: stock-ranker:latest
     container_name: stock-ranker
     volumes:
       - ${HOST_DATA_FOLDER}/stock-ranker-data:/app/data
@@ -109,6 +112,7 @@ services:
   fundascope:
     build:
       context: git@github.com:danoan/stock-analyzer.git#main:services/fundascope
+    image: fundascope:latest
     container_name: fundascope
     volumes:
       - ${HOST_DATA_FOLDER}/fundascope-data:/app/data
@@ -135,6 +139,7 @@ services:
   stock-analyzer:
     build:
       context: git@github.com:danoan/stock-analyzer.git#main:services/portal
+    image: stock-analyzer:latest
     container_name: stock-analyzer
     restart: unless-stopped
     networks: [proxy]
